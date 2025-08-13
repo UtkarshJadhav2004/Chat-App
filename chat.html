@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Two-Side Chat App</title>
+<style>
+    body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        display: flex;
+        height: 100vh;
+        background-color: #ece5dd;
+    }
+    .chat-container {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        border-right: 2px solid #ccc;
+        position: relative;
+    }
+    .chat-header {
+        background-color: #075E54;
+        color: white;
+        padding: 10px;
+        text-align: center;
+        font-size: 18px;
+    }
+    .chat-box {
+        flex: 1;
+        padding: 10px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+    }
+    .message {
+        max-width: 70%;
+        padding: 8px 12px;
+        border-radius: 10px;
+        word-wrap: break-word;
+    }
+    .sent {
+        align-self: flex-end;
+        background-color: #25D366;
+        color: white;
+    }
+    .received {
+        align-self: flex-start;
+        background-color: white;
+    }
+    .input-box {
+        display: flex;
+        align-items: center;
+        padding: 5px;
+        border-top: 1px solid #ccc;
+        background: white;
+        gap: 5px;
+    }
+    .input-box textarea {
+        flex: 1;
+        padding: 10px;
+        border: 1px solid black;
+        outline: none;
+        resize: none;
+        height: 40px;
+    }
+    .input-box button {
+        background-color: #25D366;
+        color: white;
+        border: none;
+        padding: 10px 15px;
+        cursor: pointer;
+    }
+    .emoji-btn {
+        background: #fff;
+        border: 1px solid black;
+        cursor: pointer;
+        padding: 5px;
+        font-size: 20px;
+    }
+    .emoji-picker {
+        display: none;
+        position: absolute;
+        bottom: 60px;
+        background: white;
+        border: 1px solid #ccc;
+        padding: 5px;
+        border-radius: 8px;
+        max-height: 150px;
+        overflow-y: auto;
+        width: 200px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        z-index: 100;
+    }
+    .emoji-picker span {
+        cursor: pointer;
+        font-size: 20px;
+        padding: 5px;
+    }
+    .login-screen {
+        flex: 1;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        background-color: #ece5dd;
+        flex-direction: column;
+        gap: 10px;
+    }
+    .login-screen input {
+        padding: 10px;
+        border: 1px solid black;
+    }
+    .login-screen button {
+        padding: 10px 15px;
+        background: #25D366;
+        border: none;
+        color: white;
+        cursor: pointer;
+    }
+</style>
+</head>
+<body>
+
+<!-- Left Chat -->
+<div class="chat-container" id="leftChat">
+    <div class="login-screen" id="loginLeft">
+        <input type="text" id="leftName" placeholder="Enter Name">
+        <button onclick="login('left')">Login</button>
+    </div>
+    <div class="chat-header" id="leftHeader" style="display:none;"></div>
+    <div class="chat-box" id="leftMessages" style="display:none;"></div>
+    <div class="input-box" id="leftInput" style="display:none;">
+        <button class="emoji-btn" onclick="toggleEmoji('left')">😊</button>
+        <textarea id="leftText" placeholder="Type a message"></textarea>
+        <button onclick="sendMessage('left')">Send</button>
+        <div class="emoji-picker" id="leftEmojiPicker"></div>
+    </div>
+</div>
+
+<!-- Right Chat -->
+<div class="chat-container" id="rightChat">
+    <div class="login-screen" id="loginRight">
+        <input type="text" id="rightName" placeholder="Enter Name">
+        <button onclick="login('right')">Login</button>
+    </div>
+    <div class="chat-header" id="rightHeader" style="display:none;"></div>
+    <div class="chat-box" id="rightMessages" style="display:none;"></div>
+    <div class="input-box" id="rightInput" style="display:none;">
+        <button class="emoji-btn" onclick="toggleEmoji('right')">😊</button>
+        <textarea id="rightText" placeholder="Type a message"></textarea>
+        <button onclick="sendMessage('right')">Send</button>
+        <div class="emoji-picker" id="rightEmojiPicker"></div>
+    </div>
+</div>
+
+<script>
+let names = { left: "", right: "" };
+let emojis = ["😀","😂","😍","🥰","😎","😭","😡","👍","🙏","🎉","❤️","💔","🔥","🌟","🎂","🍕","⚽","🏆","🚗","✈️"];
+
+function login(side) {
+    let name = document.getElementById(side + "Name").value.trim();
+    if (!name) return alert("Please enter your name");
+
+    names[side] = name;
+    document.getElementById("login" + capitalize(side)).style.display = "none";
+    document.getElementById(side + "Header").innerText = name;
+    document.getElementById(side + "Header").style.display = "block";
+    document.getElementById(side + "Messages").style.display = "flex";
+    document.getElementById(side + "Input").style.display = "flex";
+
+    // Add Enter key listener for message box
+    document.getElementById(side + "Text").addEventListener("keydown", function(event) {
+        if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault(); // prevent newline
+            sendMessage(side);
+        }
+    });
+
+    // Load emojis into picker
+    let picker = document.getElementById(side + "EmojiPicker");
+    picker.innerHTML = "";
+    emojis.forEach(e => {
+        let span = document.createElement("span");
+        span.textContent = e;
+        span.onclick = () => insertEmoji(side, e);
+        picker.appendChild(span);
+    });
+}
+
+function sendMessage(side) {
+    let text = document.getElementById(side + "Text").value.trim();
+    if (!text) return;
+
+    let other = side === "left" ? "right" : "left";
+
+    addMessage(side, text, "sent");
+    addMessage(other, text, "received");
+
+    document.getElementById(side + "Text").value = "";
+}
+
+function addMessage(side, text, type) {
+    let msgDiv = document.createElement("div");
+    msgDiv.className = "message " + type;
+    msgDiv.innerText = text;
+    document.getElementById(side + "Messages").appendChild(msgDiv);
+    document.getElementById(side + "Messages").scrollTop = document.getElementById(side + "Messages").scrollHeight;
+}
+
+function toggleEmoji(side) {
+    let picker = document.getElementById(side + "EmojiPicker");
+    picker.style.display = picker.style.display === "block" ? "none" : "block";
+}
+
+function insertEmoji(side, emoji) {
+    let textarea = document.getElementById(side + "Text");
+    let start = textarea.selectionStart;
+    let end = textarea.selectionEnd;
+    textarea.value = textarea.value.substring(0, start) + emoji + textarea.value.substring(end);
+    textarea.focus();
+    textarea.selectionStart = textarea.selectionEnd = start + emoji.length;
+}
+
+function capitalize(str) {
+    return str.charAt(0).toUpperCase() + str.slice(1);
+}
+</script>
+
+</body>
+</html>
